@@ -31,21 +31,35 @@ export function addToHistory(
   query: string,
   options: AddToHistoryOptions = {},
 ): SearchHistory {
-  // Stub implementation so the app compiles; replace this with real logic.
-  throw new Error("addToHistory() not implemented yet");
+  const maxEntries = options.maxEntries ?? 10;
+  const trimmed = query.trim();
+
+  // Ignore empty / whitespace-only queries.
+  if (!trimmed) {
+    return history;
+  }
+
+  const now = Date.now();
+
+  // If the most-recent entry has the same text, update its timestamp instead
+  // of creating a duplicate adjacent entry.
+  if (history.length > 0 && history[0].query === trimmed) {
+    return [{ query: trimmed, timestamp: now }, ...history.slice(1)].slice(
+      0,
+      maxEntries,
+    );
+  }
+
+  // Prepend the new entry and trim to the maximum size.
+  return [{ query: trimmed, timestamp: now }, ...history].slice(0, maxEntries);
 }
 
 /**
- * Return a list of recent query strings in most-recent-first order.
+ * Return recent query strings in most-recent-first order.
  *
- * TODO (candidate):
- * - Use the provided `history` array (do not mutate it).
- * - Return only the `query` strings, ordered from newest to oldest.
- * - Optionally deduplicate consecutive identical strings if your
- *   `addToHistory` implementation does not already enforce this.
+ * The history is already ordered newest-first by `addToHistory`, so this
+ * simply extracts the `query` field from each entry.
  */
 export function getRecentQueries(history: SearchHistory): string[] {
-  // Stub implementation so the app compiles; replace this with real logic.
-  throw new Error("getRecentQueries() not implemented yet");
+  return history.map((entry) => entry.query);
 }
-

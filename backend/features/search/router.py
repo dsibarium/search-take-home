@@ -1,8 +1,10 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException
 
-from .data import DOCUMENTS  # noqa: F401
-from .models import SearchEntry, SearchRequest, SearchResult
+from .data import DOCUMENTS
 from .integrations import search_documents
+from .models import SearchEntry, SearchRequest, SearchResult
 
 router = APIRouter(prefix="/search", tags=["search"])
 SEARCH_HISTORY: list[SearchEntry] = []
@@ -10,17 +12,20 @@ SEARCH_HISTORY: list[SearchEntry] = []
 
 @router.post("", response_model=list[SearchResult])
 async def search(request: SearchRequest) -> list[SearchResult]:
-    """
-    Search over the in-memory DOCUMENTS collection.
-    - Implement simple ranking logic over DOCUMENTS based on `request.query`.
-    - Return the top `request.top_k` results, sorted by score (highest first).
+    """Search over the in-memory DOCUMENTS collection.
 
-    Focus on clear, readable, and well-structured code.
+    Returns the top ``request.top_k`` results sorted by score (highest first).
     """
+
     query = request.query.strip()
     if not query:
         raise HTTPException(status_code=400, detail="Query must not be empty.")
 
-    # TODO: implement ranking
-    results: list[SearchResult] = []  # await search_documents(...)
+    results = await search_documents(query, DOCUMENTS, request.top_k)
+
+    # Record the query in the server-side history.
+    SEARCH_HISTORY.append(
+        SearchEntry(query=query, timestamp=datetime.now(tz=timezone.utc))
+    )
+
     return results

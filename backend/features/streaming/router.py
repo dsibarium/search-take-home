@@ -12,9 +12,15 @@ router = APIRouter(prefix="/streaming", tags=["streaming"])
 
 
 def _sse(data: str, event: str | None = None) -> str:
-    """Format a Server-Sent Event (SSE) message.
+    """Format a single Server-Sent Event message.
 
-    Candidates: you may keep this helper or replace it.
+    Parameters
+    ----------
+    data:
+        The payload string.  Multi-line data is split into separate
+        ``data:`` lines per the SSE specification.
+    event:
+        Optional named event type (e.g. ``"chunk"``, ``"done"``).
     """
 
     lines: list[str] = []
@@ -36,20 +42,15 @@ async def stream_notepad(
     chunk_size: int = Query(default=256, ge=1, le=8192),
     delay_ms: int = Query(default=25, ge=0, le=5000),
 ) -> StreamingResponse:
-    """Stream a .txt file to the frontend as Server-Sent Events (SSE).
+    """Stream a ``.txt`` file to the frontend as Server-Sent Events (SSE).
 
-    Take-home objective:
-    - Implement SSE streaming from the provided `.txt` file.
-    - Stream incremental chunks so the UI can render as data arrives.
-    - Handle missing files and invalid params cleanly.
+    The generator yields three event types consumed by the frontend client
+    (``streaming.ts``):
 
-    Notes:
-    - The function currently returns a stub response (non-streaming) so candidates
-      can implement the actual streaming logic.
+    * **meta** — file path and total size (sent once at the start).
+    * **chunk** — a slice of the file content.
+    * **done** — signals that the entire file has been sent.
     """
-
-    # Keep imports referenced for candidates. These are unused until implemented.
-    _ = (asyncio, AsyncIterator, chunk_size, delay_ms)
 
     file_path = Path(path)
     if not file_path.is_absolute():
@@ -58,11 +59,43 @@ async def stream_notepad(
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
 
+    if file_path.suffix.lower() != ".txt":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only .txt files are supported, got: {file_path.suffix}",
+        )
+
     async def event_generator() -> AsyncIterator[bytes]:
-        # TODO (candidate): yield SSE events that stream `file_path` progressively.
+        """Yield SSE events that progressively stream ``file_path``."""
+
+        file_size = file_path.stat().st_size
+
+        # 1) Meta event with file info
         yield _sse(
-            "TODO: implement SSE streaming in backend/features/streaming/router.py",
-            event="todo",
+            f'{{"path": "{file_path.name}", "size": {file_size}}}',
+            event="meta",
         ).encode("utf-8")
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+        # 2) Stream content in chunks
+        with file_path.open("r", encoding="utf-8") as fh:
+            while True:
+                chunk = fh.read(chunk_size)
+                if not chunk:
+                    break
+
+                yield _sse(chunk, event="chunk").encode("utf-8")
+
+                if delay_ms > 0:
+                    await asyncio.sleep(delay_ms / 1000)
+
+        # 3) Done event
+        yield _sse("stream complete", event="done").encode("utf-8")
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",  # Disable proxy buffering (nginx)
+        },
+    )

@@ -37,6 +37,25 @@ export class SearchError extends Error {
  * - Parse and return the JSON response typed as `SearchResult[]`.
  */
 export async function search(query: string, topK = 5): Promise<SearchResult[]> {
-  // Stub implementation so the app compiles; replace this with a real call.
-  throw new SearchError("search() not implemented yet");
+  const response = await fetch("/api/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, top_k: topK }),
+  });
+
+  if (!response.ok) {
+    let detail: string;
+    try {
+      const body = await response.json();
+      detail = body.detail ?? response.statusText;
+    } catch {
+      detail = response.statusText;
+    }
+    throw new SearchError(
+      `Search failed (${response.status}): ${detail}`,
+      response.status,
+    );
+  }
+
+  return (await response.json()) as SearchResult[];
 }
