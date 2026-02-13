@@ -57,6 +57,7 @@ export const SearchPage = () => {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search documents..."
+          aria-label="Search query"
           style={{ flex: 1, padding: "0.5rem" }}
         />
         <button type="submit" disabled={loading || !query.trim()}>
@@ -102,13 +103,16 @@ export const SearchPage = () => {
 
       {results && results.length > 0 && (
         <ul>
-          {results.map((r) => (
+          {results.map((r, index) => (
             <li
-              key={r.document.metadata.id}
+              key={r.document.metadata.id ?? index}
               style={{ marginBottom: "0.5rem" }}
             >
-              <strong>{r.document.metadata.title}</strong> (score:{" "}
-              {r.score.toFixed(3)})
+              <strong>
+                {r.document.metadata.title ??
+                  r.document.page_content.slice(0, 60)}
+              </strong>{" "}
+              (score: {r.score.toFixed(3)})
               {r.reason && (
                 <div style={{ fontSize: "0.85rem", color: "#555" }}>
                   {r.reason}
