@@ -121,13 +121,24 @@ You should only need to modify:
 
 ### Backend
 
+Using uv:
+
+```bash
+cd backend
+uv run uvicorn main:app --env-file .env --reload
+```
+
+Or using venv:
+
 ```bash
 cd backend
 python -m venv .venv
 source .venv/bin/activate # or .venv\Scripts\activate on windows
 pip install -r requirements.txt
-uvicorn main:app --reload
+uvicorn main:app --env-file .env --reload
 ```
+
+````
 
 ### Frontend
 
@@ -135,7 +146,7 @@ uvicorn main:app --reload
 cd frontend
 npm install
 npm run dev
-```
+````
 
 Backend runs on `http://localhost:8000`
 Frontend runs on `http://localhost:5173`
